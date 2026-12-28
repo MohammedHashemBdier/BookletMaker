@@ -1,0 +1,6 @@
+pypdf>=7.0.0
+reportlab>=4.0.0
+arabic-reshaper>=3.0.0
+python-bidi>=0.6.0
+pillow>=10.0.0
+segno>=1.6.0
