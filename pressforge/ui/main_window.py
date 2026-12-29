@@ -185,11 +185,43 @@ class PressForgeMainWindow(QMainWindow):
         self._lang = "en" if self._lang == "ar" else "ar"
         self._settings["language"] = self._lang
         self._apply_theme_and_direction()
+        self._retranslate_all()
         self._refresh_toggle_labels()
+
+    def _retranslate_all(self) -> None:
+        ar = self._lang == "ar"
+        if self._mode == "receipts":
+            self.setWindowTitle(
+                f"مولّد سندات القبض المرقّمة — شركة الفتح v{__version__}"
+                if ar else
+                f"ReceiptMaker — Al-Fath Serial Voucher Studio v{__version__}"
+            )
+            self.voucher_view.retranslate_ui(self._lang)
+            return
+
+        self.setWindowTitle(
+            f"{APP_NAME} v{__version__} — استوديو الطباعة والكتيّبات"
+            if ar else
+            f"{APP_NAME} v{__version__} — Professional Print & Imposition Studio"
+        )
+        labels = (
+            ["📘  الكتيّبات والكتب", "🎨  استوديو الأغلفة", "🧾  السندات والفواتير", "🔍  فحص وحاسبة الطباعة"]
+            if ar else
+            ["📘  Booklets & Books", "🎨  Cover Studio", "🧾  Vouchers & Serials", "🔍  Preflight & Cost"]
+        )
+        for btn, txt in zip(self._nav_buttons, labels):
+            btn.setText(txt)
+        self.booklet_view.retranslate_ui(self._lang)
+        self.cover_view.retranslate_ui(self._lang)
+        self.voucher_view.retranslate_ui(self._lang)
 
     def _refresh_toggle_labels(self) -> None:
         if hasattr(self, "theme_btn"):
-            self.theme_btn.setText("☀️  الوضع الفاتح" if self._theme == "dark" else "🌙  الوضع الداكن")
+            ar = self._lang == "ar"
+            if self._theme == "dark":
+                self.theme_btn.setText("☀️  الوضع الفاتح" if ar else "☀️  Light Mode")
+            else:
+                self.theme_btn.setText("🌙  الوضع الداكن" if ar else "🌙  Dark Mode")
             self.lang_btn.setText(tr("lang_toggle", self._lang))
 
     def closeEvent(self, event) -> None:

@@ -115,6 +115,36 @@ QPushButton {
     color: #f1f5f9;
     font-weight: 600;
 }
+QPushButton#IconBtn {
+    padding: 5px 10px;
+    min-width: 32px;
+    font-size: 12px;
+    font-weight: 700;
+}
+QFrame#StepBanner {
+    background-color: #111c33;
+    border: 1px solid #1e3a5f;
+    border-radius: 10px;
+    padding: 6px 12px;
+}
+QLabel#HelperText {
+    color: #94a3b8;
+    font-size: 11px;
+}
+QSpinBox, QDoubleSpinBox {
+    padding-right: 4px;
+}
+QSpinBox::up-button, QDoubleSpinBox::up-button,
+QSpinBox::down-button, QDoubleSpinBox::down-button {
+    width: 22px;
+    background-color: #334155;
+    border: 1px solid #475569;
+    border-radius: 3px;
+}
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {
+    background-color: #3b82f6;
+}
 QPushButton:hover {
     background-color: #334155;
 }
@@ -347,6 +377,33 @@ QPushButton {
     padding: 7px 14px;
     color: #0f172a;
     font-weight: 600;
+}
+QPushButton#IconBtn {
+    padding: 5px 10px;
+    min-width: 32px;
+    font-size: 12px;
+    font-weight: 700;
+}
+QFrame#StepBanner {
+    background-color: #e0ecff;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    padding: 6px 12px;
+}
+QLabel#HelperText {
+    color: #475569;
+    font-size: 11px;
+}
+QSpinBox::up-button, QDoubleSpinBox::up-button,
+QSpinBox::down-button, QDoubleSpinBox::down-button {
+    width: 22px;
+    background-color: #e2e8f0;
+    border: 1px solid #cbd5e1;
+    border-radius: 3px;
+}
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {
+    background-color: #2563eb;
 }
 QPushButton:hover {
     background-color: #e2e8f0;

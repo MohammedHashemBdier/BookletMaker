@@ -56,38 +56,42 @@ class PdfPreviewWidget(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
 
+        self._lang = "ar"
+
         # Toolbar
         bar = QHBoxLayout()
+        bar.setSpacing(5)
         self.title_lbl = QLabel(title)
         self.title_lbl.setStyleSheet("font-weight: 700; font-size: 13px;")
         bar.addWidget(self.title_lbl)
         bar.addStretch()
 
-        self.prev_btn = QPushButton("◀")
-        self.prev_btn.setFixedWidth(34)
-        self.prev_btn.setToolTip("الصفحة / الورقة السابقة")
+        self.prev_btn = QPushButton("◀ السابق")
+        self.prev_btn.setObjectName("IconBtn")
+        self.prev_btn.setToolTip("عرض الورقة أو الصفحة السابقة")
         self.prev_btn.clicked.connect(self.prev_page)
 
         self.page_lbl = QLabel("—")
         self.page_lbl.setStyleSheet("font-weight: 600; padding: 0 6px;")
 
-        self.next_btn = QPushButton("▶")
-        self.next_btn.setFixedWidth(34)
-        self.next_btn.setToolTip("الصفحة / الورقة التالية")
+        self.next_btn = QPushButton("التالي ▶")
+        self.next_btn.setObjectName("IconBtn")
+        self.next_btn.setToolTip("عرض الورقة أو الصفحة التالية")
         self.next_btn.clicked.connect(self.next_page)
 
-        self.zoom_out_btn = QPushButton("−")
-        self.zoom_out_btn.setFixedWidth(30)
-        self.zoom_out_btn.setToolTip("تصغير")
+        self.zoom_out_btn = QPushButton("− تصغير")
+        self.zoom_out_btn.setObjectName("IconBtn")
+        self.zoom_out_btn.setToolTip("تصغير المعاينة (أو Ctrl + عجلة الماوس)")
         self.zoom_out_btn.clicked.connect(lambda: self.view.scale(1 / 1.2, 1 / 1.2))
 
         self.fit_btn = QPushButton("ملاءمة")
-        self.fit_btn.setToolTip("ملاءمة الصفحة داخل مساحة العرض")
+        self.fit_btn.setObjectName("IconBtn")
+        self.fit_btn.setToolTip("ملاءمة الصفحة بالكامل داخل نافذة المعاينة")
         self.fit_btn.clicked.connect(self.fit_in_view)
 
-        self.zoom_in_btn = QPushButton("+")
-        self.zoom_in_btn.setFixedWidth(30)
-        self.zoom_in_btn.setToolTip("تكبير")
+        self.zoom_in_btn = QPushButton("+ تكبير")
+        self.zoom_in_btn.setObjectName("IconBtn")
+        self.zoom_in_btn.setToolTip("تكبير المعاينة (أو Ctrl + عجلة الماوس)")
         self.zoom_in_btn.clicked.connect(lambda: self.view.scale(1.2, 1.2))
 
         for w in (self.prev_btn, self.page_lbl, self.next_btn, self.zoom_out_btn, self.fit_btn, self.zoom_in_btn):
@@ -123,6 +127,27 @@ class PdfPreviewWidget(QWidget):
             self._render_current()
         except Exception as exc:
             self.info_lbl.setText(f"تعذّر عرض المعاينة: {exc}")
+
+    def retranslate_ui(self, lang: str) -> None:
+        self._lang = lang
+        ar = lang == "ar"
+        self.prev_btn.setText("◀ السابق" if ar else "◀ Prev")
+        self.next_btn.setText("التالي ▶" if ar else "Next ▶")
+        self.zoom_out_btn.setText("− تصغير" if ar else "− Zoom")
+        self.fit_btn.setText("ملاءمة" if ar else "Fit")
+        self.zoom_in_btn.setText("+ تكبير" if ar else "+ Zoom")
+        if self._mode == "sheet":
+            self.title_lbl.setText("المعاينة البصرية الحية (أمام / خلف)" if ar else "Live Sheet Preview (Front / Back)")
+        elif self._mode == "cover":
+            self.title_lbl.setText("معاينة حية للغلاف" if ar else "Live Cover Preview")
+        else:
+            self.title_lbl.setText("معاينة السند المرقّم" if ar else "Numbered Voucher Preview")
+        if self._doc is None:
+            self.info_lbl.setText(
+                "أضف ملف PDF واضغط (تحديث المعاينة الحية) لمشاهدة تخطيط الطباعة الفعلي"
+                if ar else
+                "Add a PDF file and click (Refresh Live Preview) to inspect the actual print layout"
+            )
 
     def clear(self) -> None:
         if self._doc is not None:

@@ -38,12 +38,18 @@ COVER_THEMES: dict[str, dict[str, str]] = {
 }
 
 COVER_TEMPLATES: list[tuple[str, str, str]] = [
-    ("classic", "كلاسيكي (إطار وتفاصيل أنيقة)", "Classic (Framed Editorial)"),
-    ("minimal", "بسيط (نظيف وحديث)", "Minimal (Clean Typographic)"),
+    ("classic", "كلاسيكي (إطار مزدوج أنيق)", "Classic (Double Frame)"),
+    ("minimal", "بسيط (تايبوغرافي نظيف)", "Minimal (Clean Typographic)"),
     ("modern", "عصري (كتلة لونية جريئة)", "Modern (Bold Color Block)"),
     ("academic", "أكاديمي / جامعي", "Academic / University"),
-    ("corporate", "تجاري / شركات", "Corporate / Annual Report"),
-    ("editorial", "مجلة (غلاف كامل)", "Editorial / Full-Bleed"),
+    ("corporate", "تجاري / تقارير شركات", "Corporate / Annual Report"),
+    ("editorial", "مجلة (غلاف كامل ببطاقة)", "Editorial / Full-Bleed Card"),
+    ("islamic_geometric", "تراثي هندسي (زوايا معمارية)", "Heritage Geometric"),
+    ("diagonal_split", "قطري عصري (انقسام ثنائي اللون)", "Diagonal Split"),
+    ("swiss_grid", "سويسري شبكي (تصميم جرافيكي)", "Swiss Grid"),
+    ("luxury_gold", "فاخر داكن وذهبي (VIP)", "Luxury Dark & Gold"),
+    ("tech_blueprint", "تقني / هندسي (Blueprint)", "Tech Blueprint"),
+    ("notebook_band", "دفتر / مذكرة (شريط وسطي)", "Notebook Band"),
 ]
 
 _FONT_CACHE: dict[str, str] = {}
@@ -248,14 +254,105 @@ def _draw_cover_panel(
         c.rect(x0 + 28, y0 + 28, w - 56, h - 56, fill=0, stroke=1)
         c.setLineWidth(0.6)
         c.rect(x0 + 35, y0 + 35, w - 70, h - 70, fill=0, stroke=1)
+    elif template == "islamic_geometric":
+        # Architectural heritage frame with geometric corner rosettes
+        c.setStrokeColor(accent_col)
+        c.setLineWidth(2.2)
+        c.rect(x0 + 24, y0 + 24, w - 48, h - 48, fill=0, stroke=1)
+        c.setLineWidth(0.8)
+        c.rect(x0 + 34, y0 + 34, w - 68, h - 68, fill=0, stroke=1)
+        for rx, ry in [(x0 + 34, y0 + 34), (x0 + w - 34, y0 + 34), (x0 + 34, y0 + h - 34), (x0 + w - 34, y0 + h - 34)]:
+            c.setFillColor(accent_col)
+            p_dia = c.beginPath()
+            r_d = 14.0
+            p_dia.moveTo(rx, ry + r_d)
+            p_dia.lineTo(rx + r_d, ry)
+            p_dia.lineTo(rx, ry - r_d)
+            p_dia.lineTo(rx - r_d, ry)
+            p_dia.close()
+            c.drawPath(p_dia, fill=1, stroke=0)
+    elif template == "diagonal_split":
+        # Bold diagonal two-tone geometric split
+        c.setFillColor(accent_col)
+        p_tr = c.beginPath()
+        p_tr.moveTo(x0, y0 + h)
+        p_tr.lineTo(x0 + w, y0 + h)
+        p_tr.lineTo(x0 + w, y0 + h * 0.48)
+        p_tr.lineTo(x0, y0 + h * 0.64)
+        p_tr.close()
+        c.drawPath(p_tr, fill=1, stroke=0)
+    elif template == "swiss_grid":
+        # Swiss modernist left/right accent bar + clean horizontal grid rules
+        c.setFillColor(accent_col)
+        c.rect(x0, y0, 44, h, fill=1, stroke=0)
+        c.setStrokeColor(muted_col)
+        c.setLineWidth(0.5)
+        for frac in (0.20, 0.45, 0.78):
+            c.line(x0 + 56, y0 + h * frac, x0 + w - 28, y0 + h * frac)
+    elif template == "luxury_gold":
+        # Rich deep obsidian background with fine gold double-frame & crest
+        c.setFillColor(HexColor("#0f172a"))
+        c.rect(x0, y0, w, h, fill=1, stroke=0)
+        gold = HexColor("#d4af37")
+        c.setStrokeColor(gold)
+        c.setLineWidth(2.0)
+        c.rect(x0 + 26, y0 + 26, w - 52, h - 52, fill=0, stroke=1)
+        c.setLineWidth(0.7)
+        c.rect(x0 + 34, y0 + 34, w - 68, h - 68, fill=0, stroke=1)
+        c.setFillColor(gold)
+        c.rect(cx - 60, y0 + h - 58, 120, 3, fill=1, stroke=0)
+    elif template == "tech_blueprint":
+        # Technical blueprint grid + corner brackets
+        c.setFillColor(HexColor("#0c1e35"))
+        c.rect(x0, y0, w, h, fill=1, stroke=0)
+        c.setStrokeColor(Color(0.22, 0.74, 0.97, alpha=0.18))
+        c.setLineWidth(0.5)
+        step = 28.0
+        gx = x0
+        while gx <= x0 + w:
+            c.line(gx, y0, gx, y0 + h)
+            gx += step
+        gy = y0
+        while gy <= y0 + h:
+            c.line(x0, gy, x0 + w, gy)
+            gy += step
+        c.setStrokeColor(HexColor("#38bdf8"))
+        c.setLineWidth(2.2)
+        bl = 28.0
+        for bx, by, dx, dy in [
+            (x0 + 28, y0 + 28, bl, bl),
+            (x0 + w - 28, y0 + 28, -bl, bl),
+            (x0 + 28, y0 + h - 28, bl, -bl),
+            (x0 + w - 28, y0 + h - 28, -bl, -bl),
+        ]:
+            c.line(bx, by, bx + dx, by)
+            c.line(bx, by, bx, by + dy)
+    elif template == "notebook_band":
+        # Clean notebook aesthetic with central colored band
+        c.setFillColor(accent_col)
+        c.rect(x0, y0 + h * 0.44, w, h * 0.28, fill=1, stroke=0)
+        c.setStrokeColor(HexColor("#ffffff"))
+        c.setLineWidth(1.0)
+        c.line(x0 + 36, y0 + h * 0.44 + 8, x0 + w - 36, y0 + h * 0.44 + 8)
+        c.line(x0 + 36, y0 + h * 0.72 - 8, x0 + w - 36, y0 + h * 0.72 - 8)
     # "minimal": clean open canvas with refined accent bar below title
 
     # 4. Typography
+    dark_canvas = template in ("luxury_gold", "tech_blueprint")
     if is_front:
         max_tw = w - 120.0
-        if template == "modern":
+        if template in ("modern", "diagonal_split"):
             title_y = y0 + h * 0.78
             c.setFillColor(HexColor("#ffffff"))
+        elif template == "notebook_band":
+            title_y = y0 + h * 0.61
+            c.setFillColor(HexColor("#ffffff"))
+        elif template == "luxury_gold":
+            title_y = y0 + h * 0.63
+            c.setFillColor(HexColor("#f8e7b0"))
+        elif template == "tech_blueprint":
+            title_y = y0 + h * 0.63
+            c.setFillColor(HexColor("#f8fafc"))
         elif template == "editorial":
             title_y = y0 + h * 0.56
             c.setFillColor(HexColor("#111827"))
@@ -271,14 +368,14 @@ def _draw_cover_panel(
 
         # Subtle accent divider
         div_y = title_y + 4
-        c.setStrokeColor(HexColor("#ffffff") if template == "modern" else accent_col)
+        c.setStrokeColor(HexColor("#d4af37") if template == "luxury_gold" else (HexColor("#ffffff") if template in ("modern", "diagonal_split", "notebook_band") else (HexColor("#38bdf8") if template == "tech_blueprint" else accent_col)))
         c.setLineWidth(2.0)
         c.line(cx - 56, div_y, cx + 56, div_y)
 
         # Subtitle
         if subtitle:
-            sub_y = (y0 + h * 0.50) if template == "modern" else (div_y - 32)
-            c.setFillColor(muted_col if template != "editorial" else HexColor("#334155"))
+            sub_y = (y0 + h * 0.42) if template in ("modern", "diagonal_split") else (y0 + h * 0.36 if template == "notebook_band" else (div_y - 32))
+            c.setFillColor(HexColor("#cbd5e1") if dark_canvas else (muted_col if template != "editorial" else HexColor("#334155")))
             c.setFont(font_name, subtitle_size)
             for line in _wrap_text(c, subtitle, font_name, subtitle_size, max_tw)[:3]:
                 c.drawCentredString(cx, sub_y, shape_arabic(line))
@@ -286,7 +383,7 @@ def _draw_cover_panel(
 
         # Author
         if author:
-            c.setFillColor(text_col if template != "editorial" else HexColor("#0f172a"))
+            c.setFillColor(HexColor("#f1f5f9") if dark_canvas else (text_col if template != "editorial" else HexColor("#0f172a")))
             c.setFont(font_name, author_size)
             auth_y = y0 + (h * 0.30 if template == "editorial" else 118.0)
             c.drawCentredString(cx, auth_y, shape_arabic(author))
@@ -294,7 +391,7 @@ def _draw_cover_panel(
         # Edition / Date footer
         meta_parts = [p_str for p_str in (edition, date_str) if p_str]
         if meta_parts:
-            c.setFillColor(HexColor("#ffffff") if template == "editorial" else muted_col)
+            c.setFillColor(HexColor("#cbd5e1") if (dark_canvas or template == "editorial") else muted_col)
             c.setFont(font_name, 10.5)
             c.drawCentredString(cx, y0 + 58.0, shape_arabic("  •  ".join(meta_parts)))
 
@@ -303,7 +400,7 @@ def _draw_cover_panel(
         # Back cover
         max_bw = w - 120.0
         body_y = y0 + h * 0.66
-        c.setFillColor(text_col if template != "editorial" else HexColor("#1e293b"))
+        c.setFillColor(HexColor("#f1f5f9") if dark_canvas else (text_col if template != "editorial" else HexColor("#1e293b")))
         if back_text:
             c.setFont(font_name, 13.0)
             for line in _wrap_text(c, back_text, font_name, 13.0, max_bw)[:12]:
@@ -313,15 +410,15 @@ def _draw_cover_panel(
             c.setFont(font_name, 16.0)
             c.drawCentredString(cx, y0 + h * 0.54, shape_arabic(title))
 
-        _draw_qr_in_box(c, x0, y0, w, cfg.get("qr", ""), accent_hex)
+        _draw_qr_in_box(c, x0, y0, w, cfg.get("qr", ""), "#0f172a" if dark_canvas else accent_hex)
 
         footer_parts = [p_str for p_str in (isbn, author, date_str) if p_str]
         if footer_parts:
-            c.setFillColor(HexColor("#ffffff") if template == "editorial" else muted_col)
+            c.setFillColor(HexColor("#cbd5e1") if (dark_canvas or template == "editorial") else muted_col)
             c.setFont(font_name, 9.5)
             c.drawCentredString(cx, y0 + 52.0, shape_arabic("  |  ".join(footer_parts)))
 
-    if show_border and template not in ("classic", "editorial"):
+    if show_border and template not in ("classic", "editorial", "islamic_geometric", "luxury_gold", "tech_blueprint"):
         c.setStrokeColor(accent_col)
         c.setLineWidth(1.6)
         c.rect(x0 + 22, y0 + 22, w - 44, h - 44, fill=0, stroke=1)

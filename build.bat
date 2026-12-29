@@ -8,6 +8,8 @@ if not exist ".venv\Scripts\pyinstaller.exe" (
 
 echo [1/2] Building PressForgeStudio.exe (Full Unified Suite)...
 ".venv\Scripts\pyinstaller.exe" --noconfirm --onefile --windowed --icon icon.ico ^
+  --add-data "icon.ico;." ^
+  --add-data "assets/icon.png;assets" ^
   --exclude-module PySide6.QtWebEngineCore ^
   --exclude-module PySide6.QtWebEngineWidgets ^
   --exclude-module PySide6.QtWebEngineQuick ^
@@ -23,6 +25,8 @@ if %ERRORLEVEL% NEQ 0 exit /b %ERRORLEVEL%
 
 echo [2/2] Building ReceiptMaker.exe (Standalone Company Edition)...
 ".venv\Scripts\pyinstaller.exe" --noconfirm --onefile --windowed --icon icon.ico ^
+  --add-data "icon.ico;." ^
+  --add-data "assets/icon.png;assets" ^
   --exclude-module PySide6.QtWebEngineCore ^
   --exclude-module PySide6.QtWebEngineWidgets ^
   --exclude-module PySide6.QtWebEngineQuick ^

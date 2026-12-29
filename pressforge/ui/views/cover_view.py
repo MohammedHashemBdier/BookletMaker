@@ -11,12 +11,14 @@ from PIL import ImageGrab
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
     QCheckBox,
     QColorDialog,
     QComboBox,
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -28,6 +30,7 @@ from PySide6.QtWidgets import (
     QSlider,
     QSpinBox,
     QSplitter,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -35,6 +38,7 @@ from PySide6.QtWidgets import (
 from pressforge import PAPER_CALIPER_MM
 from pressforge.config.i18n import tr
 from pressforge.core.palette import build_theme_from_color, extract_palette_from_pdf
+from pressforge.core.pdf_utils import discover_available_fonts
 from pressforge.core.preflight import calculate_spine_mm
 from pressforge.engines.cover_engine import (
     COVER_TEMPLATES,
@@ -227,23 +231,34 @@ class CoverStudioView(QWidget):
         r_acc.addWidget(self.acc_col_edit, 1)
         r_acc.addWidget(btn_acc_col)
 
-        # Font + sizes
+        # Font selector (auto-loaded from D:\Fonts + Windows Fonts!) + Browse
+        self.font_combo = QComboBox()
+        self.font_combo.addItem("تلقائي (أفضل خط عربي متاح)", "")
+        for f_name, f_path in discover_available_fonts():
+            self.font_combo.addItem(f_name, str(f_path))
+        self.font_combo.setToolTip("يتم تحميل الخطوط تلقائياً من D:\\Fonts وخطوط ويندوز")
         self.font_edit = QLineEdit(str(settings.get("cover_font", "")))
-        self.font_edit.setPlaceholderText("خط عربي تلقائي (أو اختر ملف TTF/OTF)")
-        btn_font = QPushButton("خط...")
+        self.font_edit.setPlaceholderText("أو مسار خط TTF/OTF مخصص")
+        self.font_combo.currentIndexChanged.connect(
+            lambda: self.font_edit.setText(self.font_combo.currentData() or "")
+        )
+        btn_font = QPushButton("تصفح خط...")
         btn_font.clicked.connect(self._pick_font)
         r_font = QHBoxLayout()
-        r_font.addWidget(self.font_edit, 1)
+        r_font.addWidget(self.font_combo, 1)
         r_font.addWidget(btn_font)
 
         sizes_row = QHBoxLayout()
         self.sp_title_sz = QSpinBox()
+        self.sp_title_sz.setButtonSymbols(QAbstractSpinBox.PlusMinus)
         self.sp_title_sz.setRange(14, 64)
         self.sp_title_sz.setValue(int(settings.get("cover_title_size", 28)))
         self.sp_sub_sz = QSpinBox()
+        self.sp_sub_sz.setButtonSymbols(QAbstractSpinBox.PlusMinus)
         self.sp_sub_sz.setRange(10, 36)
         self.sp_sub_sz.setValue(int(settings.get("cover_subtitle_size", 15)))
         self.sp_auth_sz = QSpinBox()
+        self.sp_auth_sz.setButtonSymbols(QAbstractSpinBox.PlusMinus)
         self.sp_auth_sz.setRange(9, 32)
         self.sp_auth_sz.setValue(int(settings.get("cover_author_size", 14)))
         sizes_row.addWidget(QLabel("العنوان:"))
@@ -290,7 +305,7 @@ class CoverStudioView(QWidget):
         self.cb_border = QCheckBox("إظهار إطار للغلاف")
         self.cb_border.setChecked(bool(settings.get("cover_show_border", True)))
 
-        f_des.addRow("القالب (6 تصاميم):", self.tpl_combo)
+        f_des.addRow("القالب (12 تصميماً):", self.tpl_combo)
         f_des.addRow("الثيم اللوني:", self.theme_combo)
         f_des.addRow(pal_row)
         f_des.addRow(self.swatches_row)
@@ -365,6 +380,24 @@ class CoverStudioView(QWidget):
         self.cb_border.stateChanged.connect(self._schedule_preview)
         for chk in (self.cb_enabled, self.cb_front, self.cb_back, self.cb_blank_after):
             chk.stateChanged.connect(lambda: self.config_changed.emit())
+
+    def retranslate_ui(self, lang: str) -> None:
+        ar = lang == "ar"
+        self.cb_enabled.setText("تفعيل الغلاف في الكتيّب" if ar else "Enable Cover in Booklet")
+        self.cb_front.setText("غلاف أمامي" if ar else "Front Cover")
+        self.cb_back.setText("غلاف خلفي" if ar else "Back Cover")
+        self.cb_blank_after.setText("صفحة بيضاء خلف الغلاف الأمامي" if ar else "Blank Page After Front Cover (Duplex Safe)")
+        self.cb_border.setText("إظهار إطار للغلاف" if ar else "Show Cover Border")
+        cur_tpl = self.tpl_combo.currentData()
+        self.tpl_combo.blockSignals(True)
+        self.tpl_combo.clear()
+        for key, ar_lbl, en_lbl in COVER_TEMPLATES:
+            self.tpl_combo.addItem(ar_lbl if ar else en_lbl, key)
+        idx = self.tpl_combo.findData(cur_tpl)
+        if idx >= 0:
+            self.tpl_combo.setCurrentIndex(idx)
+        self.tpl_combo.blockSignals(False)
+        self.preview.retranslate_ui(lang)
 
     def _schedule_preview(self) -> None:
         self._preview_timer.start()

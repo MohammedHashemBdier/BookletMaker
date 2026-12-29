@@ -71,13 +71,13 @@ def apply_placeholders(text: str, stem: str, pages: int) -> str:
     )
 
 
-def find_font_by_name(font_name: str, extra_dirs: Optional[list[Path]] = None) -> Optional[Path]:
-    """Locate a TTF/OTF font file by partial name (e.g. 'Monadi', 'AlHadari', 'Arial')."""
-    if not font_name or "Helvetica" in font_name or "تلقائي" in font_name:
-        return None
+def get_font_search_dirs(extra_dirs: Optional[list[Path]] = None) -> list[Path]:
+    """Return ordered font directories including D:\\Fonts, bundled assets, and Windows Fonts."""
     dirs: list[Path] = []
     if extra_dirs:
         dirs.extend(extra_dirs)
+    # User custom library on D:\Fonts (scanned automatically when present!)
+    dirs.append(Path(r"D:\Fonts"))
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass:
         dirs.append(Path(meipass) / "assets" / "fonts")
@@ -86,20 +86,67 @@ def find_font_by_name(font_name: str, extra_dirs: Optional[list[Path]] = None) -
     dirs.append(Path(sys.executable).parent)
     win_fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
     local_fonts = Path.home() / "AppData" / "Local" / "Microsoft" / "Windows" / "Fonts"
-    dirs.extend([local_fonts, win_fonts])
-    dirs.extend([Path("/usr/share/fonts"), Path("/Library/Fonts")])
+    dirs.extend([local_fonts, win_fonts, Path("/usr/share/fonts"), Path("/Library/Fonts")])
+    return dirs
 
-    needle = font_name.lower().replace(" ", "")
-    for d in dirs:
-        if not d.is_dir():
-            continue
-        for ext in ("*.ttf", "*.otf"):
+
+def _iter_font_files(root: Path, max_depth: int = 2):
+    """Safely yield .ttf/.otf files up to max_depth without crashing on permission errors."""
+    if not root.is_dir():
+        return
+    try:
+        for entry in root.iterdir():
             try:
-                for p in d.glob(ext):
-                    if needle in p.stem.lower().replace(" ", ""):
-                        return p
-            except Exception:
+                if entry.is_file() and entry.suffix.lower() in (".ttf", ".otf"):
+                    yield entry
+                elif entry.is_dir() and max_depth > 0:
+                    yield from _iter_font_files(entry, max_depth - 1)
+            except OSError:
                 continue
+    except OSError:
+        return
+
+
+def discover_available_fonts(extra_dirs: Optional[list[Path]] = None, limit: int = 250) -> list[tuple[str, Path]]:
+    """Discover TTF/OTF fonts from D:\\Fonts and system directories, prioritizing Arabic/brand fonts."""
+    priority_keys = (
+        "monadi", "alhadari", "cairo", "amiri", "tajawal", "almarai",
+        "noto", "plex", "bahij", "droid", "din", "arial", "tahoma", "segoe",
+    )
+    found: dict[str, Path] = {}
+    for d in get_font_search_dirs(extra_dirs=extra_dirs):
+        depth = 3 if str(d).lower().startswith(r"d:\fonts") else 1
+        for p in _iter_font_files(d, max_depth=depth):
+            key = p.stem.lower()
+            if key not in found:
+                found[key] = p
+                if len(found) >= limit * 2:
+                    break
+
+    def _rank(item: tuple[str, Path]) -> tuple[int, str]:
+        k = item[0]
+        for idx, pk in enumerate(priority_keys):
+            if pk in k:
+                return (idx, k)
+        return (len(priority_keys), k)
+
+    ordered = sorted(found.items(), key=_rank)[:limit]
+    return [(p.stem, p) for _k, p in ordered]
+
+
+def find_font_by_name(font_name: str, extra_dirs: Optional[list[Path]] = None) -> Optional[Path]:
+    """Locate a TTF/OTF font file by partial name (e.g. 'Monadi', 'AlHadari', 'Cairo')."""
+    if not font_name or "Helvetica" in font_name or "تلقائي" in font_name or "Auto" in font_name:
+        return None
+    direct = Path(font_name)
+    if direct.is_file():
+        return direct
+    needle = font_name.lower().replace(" ", "")
+    for d in get_font_search_dirs(extra_dirs=extra_dirs):
+        depth = 3 if str(d).lower().startswith(r"d:\fonts") else 1
+        for p in _iter_font_files(d, max_depth=depth):
+            if needle in p.stem.lower().replace(" ", ""):
+                return p
     return None
 
 

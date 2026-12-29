@@ -9,11 +9,13 @@ from typing import Callable, Optional
 
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -24,6 +26,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSpinBox,
     QSplitter,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -101,9 +104,22 @@ class BookletStudioView(QWidget):
         root_lay.setContentsMargins(10, 10, 10, 8)
         root_lay.setSpacing(8)
 
+        # Guided Step Banner for New Users
+        banner = QFrame()
+        banner.setObjectName("StepBanner")
+        b_lay = QHBoxLayout(banner)
+        b_lay.setContentsMargins(10, 4, 10, 4)
+        self.guide_lbl = QLabel(
+            "① أضف ملفات PDF أو اسحبها هنا   ←   ② اختر مقاس الورق ونظام الكتيّب (أو قالباً جاهزاً)   ←   ③ اضغط (معاينة حية) ثم (تصدير الكل)"
+        )
+        self.guide_lbl.setStyleSheet("font-weight: 600; color: #93c5fd;")
+        b_lay.addWidget(self.guide_lbl)
+        root_lay.addWidget(banner)
+
         # Top Quick Presets bar
         preset_bar = QHBoxLayout()
-        preset_bar.addWidget(QLabel("قالب إعدادات سريع (Preset):"))
+        self.preset_lbl = QLabel("قالب إعدادات سريع (Preset):")
+        preset_bar.addWidget(self.preset_lbl)
         self.preset_combo = QComboBox()
         self.preset_combo.addItem("— اختر قالباً جاهزاً —", "")
         for k, pdata in BUILTIN_PRESETS.items():
@@ -117,17 +133,28 @@ class BookletStudioView(QWidget):
         splitter = QSplitter(Qt.Horizontal)
         root_lay.addWidget(splitter, 1)
 
-        # Left: Scrollable Controls
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        ctrl_wrap = QWidget()
-        ctrl = QVBoxLayout(ctrl_wrap)
-        ctrl.setSpacing(10)
-        scroll.setWidget(ctrl_wrap)
+        # Left: Organized 3-SubTab Panel (Clean & Beginner-Friendly!)
+        self.sub_tabs = QTabWidget()
 
-        # 1. File Queue
-        g_files = QGroupBox("قائمة الملفات (سحب وإفلات / Ctrl+V)")
-        gf_lay = QVBoxLayout(g_files)
+        def _make_tab() -> tuple[QScrollArea, QVBoxLayout]:
+            sc = QScrollArea()
+            sc.setWidgetResizable(True)
+            w_in = QWidget()
+            v_in = QVBoxLayout(w_in)
+            v_in.setSpacing(10)
+            sc.setWidget(w_in)
+            return sc, v_in
+
+        t1_scroll, t1 = _make_tab()
+        t2_scroll, t2 = _make_tab()
+        t3_scroll, t3 = _make_tab()
+        self.sub_tabs.addTab(t1_scroll, "① الملفات والتخطيط")
+        self.sub_tabs.addTab(t2_scroll, "② الترقيم والعلامات")
+        self.sub_tabs.addTab(t3_scroll, "③ الإخراج والأمان")
+
+        # 1. File Queue -> Tab 1
+        self.g_files = QGroupBox("قائمة ملفات PDF (سحب وإفلات / Ctrl+V)")
+        gf_lay = QVBoxLayout(self.g_files)
         self.file_queue = FileQueueWidget()
         self.file_queue.files_changed.connect(self.active_file_changed.emit)
         self.file_queue.selection_changed.connect(self.active_file_changed.emit)
@@ -142,11 +169,11 @@ class BookletStudioView(QWidget):
         merge_row.addWidget(self.cb_merge)
         merge_row.addWidget(self.cb_chap_odd)
         gf_lay.addLayout(merge_row)
-        ctrl.addWidget(g_files)
+        t1.addWidget(self.g_files)
 
-        # 2. Imposition & Print Geometry
-        g_imp = QGroupBox("تخطيط الطباعة وفرض الصفحات (Imposition)")
-        f_imp = QFormLayout(g_imp)
+        # 2. Imposition & Print Geometry -> Tab 1
+        self.g_imp = QGroupBox("تخطيط الطباعة وفرض الصفحات (Imposition)")
+        f_imp = QFormLayout(self.g_imp)
 
         self.paper_combo = QComboBox()
         for ps in list(PAPER_SIZES.keys()) + ["Custom"]:
@@ -176,14 +203,27 @@ class BookletStudioView(QWidget):
         self.duplex_combo.addItem("قلب على الحافة الطويلة (Long-Edge — تدوير الظهر 180°)", "long_edge")
         self.duplex_combo.setToolTip(tr("tip_duplex"))
 
+        f_imp.addRow("مقاس الورق:", self.paper_combo)
+        f_imp.addRow("نظام التجميع:", self.mode_combo)
+        f_imp.addRow("حجم الملزمة:", self.sig_combo)
+        f_imp.addRow("اتجاه الكتاب:", self.dir_combo)
+        f_imp.addRow("قلب الوجهين:", self.duplex_combo)
+        t1.addWidget(self.g_imp)
+        t1.addStretch()
+
+        # Tab 2: Marks, Margins, Creep & Page Numbering
+        self.g_marks = QGroupBox("الهوامش وتعويض الزحف والعلامات المطبعية")
+        f_marks = QFormLayout(self.g_marks)
         margins_row = QHBoxLayout()
         self.sp_spine = QDoubleSpinBox()
+        self.sp_spine.setButtonSymbols(QAbstractSpinBox.PlusMinus)
         self.sp_spine.setRange(0.0, 60.0)
         self.sp_spine.setValue(float(settings.get("spine_margin", 15.0)))
         self.sp_spine.setSuffix(" pt")
         self.sp_spine.setToolTip(tr("tip_spine_margin"))
 
         self.sp_creep = QDoubleSpinBox()
+        self.sp_creep.setButtonSymbols(QAbstractSpinBox.PlusMinus)
         self.sp_creep.setRange(0.0, 12.0)
         self.sp_creep.setSingleStep(0.25)
         self.sp_creep.setValue(float(settings.get("creep", 0.0)))
@@ -191,6 +231,7 @@ class BookletStudioView(QWidget):
         self.sp_creep.setToolTip(tr("tip_creep"))
 
         self.sp_bleed = QDoubleSpinBox()
+        self.sp_bleed.setButtonSymbols(QAbstractSpinBox.PlusMinus)
         self.sp_bleed.setRange(0.0, 10.0)
         self.sp_bleed.setSingleStep(0.5)
         self.sp_bleed.setValue(float(settings.get("bleed_mm", 0.0)))
@@ -219,18 +260,13 @@ class BookletStudioView(QWidget):
         for c in (self.cb_fold, self.cb_crop, self.cb_reg, self.cb_rot):
             marks_row.addWidget(c)
 
-        f_imp.addRow("مقاس الورق:", self.paper_combo)
-        f_imp.addRow("نظام التجميع:", self.mode_combo)
-        f_imp.addRow("حجم الملزمة:", self.sig_combo)
-        f_imp.addRow("اتجاه الكتاب:", self.dir_combo)
-        f_imp.addRow("قلب الوجهين:", self.duplex_combo)
-        f_imp.addRow("الهوامش والزحف:", margins_row)
-        f_imp.addRow("العلامات:", marks_row)
-        ctrl.addWidget(g_imp)
+        f_marks.addRow("الهوامش والزحف:", margins_row)
+        f_marks.addRow("العلامات:", marks_row)
+        t2.addWidget(self.g_marks)
 
-        # 3. Page Numbering & Exclusions
-        g_num = QGroupBox("ترقيم الصفحات والاستثناءات")
-        f_num = QFormLayout(g_num)
+        # Page Numbering -> Tab 2
+        self.g_num = QGroupBox("ترقيم الصفحات والاستثناءات")
+        f_num = QFormLayout(self.g_num)
         r_num_top = QHBoxLayout()
         self.cb_nums = QCheckBox("إضافة ترقيم صفحات")
         self.cb_nums.setChecked(bool(settings.get("page_numbers", False)))
@@ -241,6 +277,7 @@ class BookletStudioView(QWidget):
 
         r_num_fmt = QHBoxLayout()
         self.sp_num_start = QSpinBox()
+        self.sp_num_start.setButtonSymbols(QAbstractSpinBox.PlusMinus)
         self.sp_num_start.setRange(1, 9999)
         self.sp_num_start.setValue(int(settings.get("page_number_start", 1)))
         self.fmt_combo = QComboBox()
@@ -274,11 +311,12 @@ class BookletStudioView(QWidget):
         f_num.addRow("التنسيق والموضع:", r_num_fmt)
         f_num.addRow("الاستثناءات:", r_skip)
         f_num.addRow("تجاهل صفحات محددة:", self.skip_pages_edit)
-        ctrl.addWidget(g_num)
+        t2.addWidget(self.g_num)
+        t2.addStretch()
 
-        # 4. Output & Security
-        g_out = QGroupBox("الإخراج والأمان")
-        f_out = QFormLayout(g_out)
+        # Tab 3: Output & Security
+        self.g_out = QGroupBox("الإخراج والأمان")
+        f_out = QFormLayout(self.g_out)
         r_odir = QHBoxLayout()
         self.out_dir_lbl = QLineEdit(str(self._out_dir) if self._out_dir else "")
         self.out_dir_lbl.setReadOnly(True)
@@ -310,14 +348,14 @@ class BookletStudioView(QWidget):
         f_out.addRow("قالب الاسم:", self.tpl_name_edit)
         f_out.addRow("كلمة المرور:", self.pass_edit)
         f_out.addRow(r_opts)
-        ctrl.addWidget(g_out)
-        ctrl.addStretch()
+        t3.addWidget(self.g_out)
+        t3.addStretch()
 
         # Right: Live Sheet Preview
         self.preview = PdfPreviewWidget("المعاينة البصرية الحية للورق (أمام / خلف)", mode="sheet")
-        splitter.addWidget(scroll)
+        splitter.addWidget(self.sub_tabs)
         splitter.addWidget(self.preview)
-        splitter.setSizes([600, 480])
+        splitter.setSizes([610, 500])
 
         # Pinned Bottom Action Bar (always visible!)
         bottom = QVBoxLayout()
@@ -347,6 +385,41 @@ class BookletStudioView(QWidget):
             act_row.addWidget(b)
         bottom.addLayout(act_row)
         root_lay.addLayout(bottom)
+
+    def retranslate_ui(self, lang: str) -> None:
+        ar = lang == "ar"
+        self.guide_lbl.setText(
+            "① أضف ملفات PDF أو اسحبها هنا   ←   ② اختر مقاس الورق ونظام الكتيّب (أو قالباً جاهزاً)   ←   ③ اضغط (معاينة حية) ثم (تصدير الكل)"
+            if ar else
+            "① Add or drag PDF files   →   ② Choose paper & booklet layout (or a Quick Preset)   →   ③ Click (Live Preview) then (Export All)"
+        )
+        self.preset_lbl.setText("قالب إعدادات سريع (Preset):" if ar else "Quick Print Preset:")
+        self.sub_tabs.setTabText(0, "① الملفات والتخطيط" if ar else "① Files & Layout")
+        self.sub_tabs.setTabText(1, "② الترقيم والعلامات" if ar else "② Marks & Numbers")
+        self.sub_tabs.setTabText(2, "③ الإخراج والأمان" if ar else "③ Output & Security")
+        self.g_files.setTitle("قائمة ملفات PDF (سحب وإفلات / Ctrl+V)" if ar else "PDF File Queue (Drag & Drop / Ctrl+V)")
+        self.g_imp.setTitle("تخطيط الطباعة وفرض الصفحات (Imposition)" if ar else "Print Layout & Imposition")
+        self.g_marks.setTitle("الهوامش وتعويض الزحف والعلامات المطبعية" if ar else "Margins, Creep & Prepress Marks")
+        self.g_num.setTitle("ترقيم الصفحات والاستثناءات" if ar else "Page Numbering & Exclusions")
+        self.g_out.setTitle("الإخراج والأمان" if ar else "Output & Security")
+        self.cb_merge.setText("دمج جميع الملفات في كتيّب واحد" if ar else "Merge all PDFs into one booklet")
+        self.cb_chap_odd.setText("بدء كل ملف من صفحة يمنى" if ar else "Start each file on odd page")
+        self.cb_fold.setText("خط الطيّ" if ar else "Fold Line")
+        self.cb_crop.setText("علامات القص" if ar else "Crop Marks")
+        self.cb_reg.setText("علامات التسجيل" if ar else "Registration Marks")
+        self.cb_rot.setText("تدوير تلقائي" if ar else "Auto-Rotate")
+        self.cb_nums.setText("إضافة ترقيم صفحات" if ar else "Add Page Numbers")
+        self.cb_ar_digits.setText("أرقام عربية (١، ٢، ٣)" if ar else "Arabic-Indic Digits (١،٢،٣)")
+        self.cb_skip_cov.setText("تجاهل الغلاف" if ar else "Skip Covers")
+        self.cb_skip_blank.setText("تجاهل الصفحات الفارغة" if ar else "Skip Blank Pages")
+        self.cb_compress.setText("ضغط الملف" if ar else "Compress PDF")
+        self.cb_bookmarks.setText("فهرس Bookmarks" if ar else "PDF Bookmarks")
+        self.cb_auto_open.setText("فتح تلقائي بعد التصدير" if ar else "Auto-Open After Export")
+        self.btn_preview.setText("تحديث المعاينة الحية (F5)" if ar else "Refresh Live Preview (F5)")
+        self.btn_export.setText("تصدير الكل" if ar else "Export All")
+        self.btn_cancel.setText("إلغاء" if ar else "Cancel")
+        self.file_queue.retranslate_ui(lang)
+        self.preview.retranslate_ui(lang)
 
     def _apply_preset(self) -> None:
         key = self.preset_combo.currentData()

@@ -24,8 +24,8 @@ jobs:
         run: pytest -v
       - name: Build PressForgeStudio.exe & ReceiptMaker.exe
         run: |
-          pyinstaller --noconfirm --onefile --windowed --icon icon.ico --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets --exclude-module PySide6.Qt3DCore --exclude-module PySide6.QtMultimedia --name PressForgeStudio run_pressforge.py
-          pyinstaller --noconfirm --onefile --windowed --icon icon.ico --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets --exclude-module PySide6.Qt3DCore --exclude-module PySide6.QtMultimedia --name ReceiptMaker run_receipts.py
+          pyinstaller --noconfirm --onefile --windowed --icon icon.ico --add-data "icon.ico;." --add-data "assets/icon.png;assets" --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets --exclude-module PySide6.Qt3DCore --exclude-module PySide6.QtMultimedia --name PressForgeStudio run_pressforge.py
+          pyinstaller --noconfirm --onefile --windowed --icon icon.ico --add-data "icon.ico;." --add-data "assets/icon.png;assets" --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets --exclude-module PySide6.Qt3DCore --exclude-module PySide6.QtMultimedia --name ReceiptMaker run_receipts.py
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:

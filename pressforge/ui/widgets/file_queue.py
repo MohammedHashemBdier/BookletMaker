@@ -94,21 +94,23 @@ class FileQueueWidget(QWidget):
         self.folder_btn.setToolTip("إضافة جميع ملفات PDF داخل مجلد")
         self.folder_btn.clicked.connect(self.pick_folder)
 
-        self.up_btn = QPushButton("▲")
-        self.up_btn.setFixedWidth(34)
-        self.up_btn.setToolTip("تحريك الملف للأعلى (مهم عند الدمج)")
+        self.up_btn = QPushButton("▲ أعلى")
+        self.up_btn.setObjectName("IconBtn")
+        self.up_btn.setToolTip("تحريك الملف للأعلى (يحدد ترتيب الدمج)")
         self.up_btn.clicked.connect(lambda: self._move(-1))
 
-        self.down_btn = QPushButton("▼")
-        self.down_btn.setFixedWidth(34)
+        self.down_btn = QPushButton("▼ أسفل")
+        self.down_btn.setObjectName("IconBtn")
         self.down_btn.setToolTip("تحريك الملف للأسفل")
         self.down_btn.clicked.connect(lambda: self._move(1))
 
         self.remove_btn = QPushButton("حذف")
+        self.remove_btn.setObjectName("IconBtn")
         self.remove_btn.setToolTip("إزالة الملف المحدد من القائمة")
         self.remove_btn.clicked.connect(self.remove_selected)
 
         self.clear_btn = QPushButton("مسح الكل")
+        self.clear_btn.setObjectName("IconBtn")
         self.clear_btn.setToolTip("إفراغ قائمة الملفات بالكامل")
         self.clear_btn.clicked.connect(self.clear_all)
 
@@ -118,6 +120,18 @@ class FileQueueWidget(QWidget):
 
         paste_sc = QShortcut(QKeySequence.Paste, self)
         paste_sc.activated.connect(self._paste_from_clipboard)
+
+    def retranslate_ui(self, lang: str) -> None:
+        ar = lang == "ar"
+        self.add_btn.setText("+ إضافة ملفات" if ar else "+ Add PDFs")
+        self.folder_btn.setText("+ مجلد" if ar else "+ Folder")
+        self.up_btn.setText("▲ أعلى" if ar else "▲ Up")
+        self.down_btn.setText("▼ أسفل" if ar else "▼ Down")
+        self.remove_btn.setText("حذف" if ar else "Remove")
+        self.clear_btn.setText("مسح الكل" if ar else "Clear")
+        self.count_lbl.setText(
+            f"ملفات PDF المختارة ({len(self.files)})" if ar else f"Queued PDF Files ({len(self.files)})"
+        )
 
     def selected_file(self) -> Optional[Path]:
         items = self.list_widget.selectedItems()

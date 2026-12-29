@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "3.0.0"
+__version__ = "3.1.0"
 APP_NAME = "PressForge Studio"
 APP_TITLE_AR = "برس فورج ستوديو — استوديو الطباعة والكتيّبات"
 APP_TITLE_EN = "PressForge Studio — Professional Print & Imposition Suite"

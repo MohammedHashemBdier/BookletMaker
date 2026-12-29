@@ -9,6 +9,7 @@ from typing import Optional
 
 from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
     QCheckBox,
     QColorDialog,
     QComboBox,
@@ -33,6 +34,7 @@ from PySide6.QtWidgets import (
 from pressforge import CORPORATE_FONTS, DEFAULT_VOUCHER_COLOR, PAPER_SIZES
 from pressforge.config.i18n import tr
 from pressforge.config.settings import get_app_dir
+from pressforge.core.pdf_utils import discover_available_fonts
 from pressforge.engines.voucher_engine import (
     CUT_STACK_LAYOUTS,
     SerialField,
@@ -188,9 +190,18 @@ class VoucherStudioView(QWidget):
         b_col.setObjectName("AccentBtn")
         b_col.clicked.connect(self._pick_color)
         self.font_combo = QComboBox()
-        self.font_combo.addItems(CORPORATE_FONTS)
+        seen_f = set()
+        for cf in CORPORATE_FONTS:
+            self.font_combo.addItem(cf)
+            seen_f.add(cf.lower())
+        for f_name, _fp in discover_available_fonts():
+            if f_name.lower() not in seen_f:
+                self.font_combo.addItem(f_name)
+                seen_f.add(f_name.lower())
         self.font_combo.setCurrentText(str(settings.get("voucher_font", "Monadi")))
+        self.font_combo.setToolTip("الخطوط المعتمدة (Monadi / AlHadari) + جميع الخطوط من D:\\Fonts وويندوز")
         self.sp_fsize = QDoubleSpinBox()
+        self.sp_fsize.setButtonSymbols(QAbstractSpinBox.PlusMinus)
         self.sp_fsize.setRange(6.0, 48.0)
         self.sp_fsize.setSingleStep(0.5)
         self.sp_fsize.setValue(float(settings.get("voucher_font_size", 10.5)))
@@ -320,6 +331,21 @@ class VoucherStudioView(QWidget):
         if default_tpl:
             self._auto_detect_anchor()
         self._update_sample()
+
+    def retranslate_ui(self, lang: str) -> None:
+        ar = lang == "ar"
+        self.cb_stub.setText("+ رقم الكعب (Stub)" if ar else "+ Stub Serial")
+        self.cb_qr.setText("+ رمز QR تسلسلي" if ar else "+ Per-Serial QR")
+        self.cb_ar_digits.setText("أرقام عربية (٠١٢٣)" if ar else "Arabic-Indic Digits (٠١٢٣)")
+        self.cb_cs_crops.setText("علامات قص المقصلة" if ar else "Guillotine Crop Marks")
+        self.cb_autoname.setText("تسمية تلقائية احترافية بجانب القالب" if ar else "Auto-Name Next to Template")
+        self.cb_autoopen.setText("فتح تلقائي بعد التوليد" if ar else "Auto-Open After Export")
+        self.right_tabs.setTabText(0, "تحديد المواضع بالسحب (WYSIWYG)" if ar else "Drag & Place Fields (WYSIWYG)")
+        self.right_tabs.setTabText(1, "معاينة السند الفعلي" if ar else "Rendered Voucher Preview")
+        self.btn_preview.setText("معاينة أول سند" if ar else "Preview First Voucher")
+        self.btn_gen.setText("توليد ملف السندات" if ar else "Generate Vouchers PDF")
+        self.btn_cancel.setText("إلغاء" if ar else "Cancel")
+        self.live_preview.retranslate_ui(lang)
 
     @staticmethod
     def _find_default_template() -> Optional[Path]:
