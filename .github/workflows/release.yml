@@ -1,0 +1,35 @@
+name: Release Windows Builds
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Verify unit tests
+        run: pytest -v
+      - name: Build PressForgeStudio.exe & ReceiptMaker.exe
+        run: |
+          pyinstaller --noconfirm --onefile --windowed --icon icon.ico --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets --exclude-module PySide6.Qt3DCore --exclude-module PySide6.QtMultimedia --name PressForgeStudio run_pressforge.py
+          pyinstaller --noconfirm --onefile --windowed --icon icon.ico --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets --exclude-module PySide6.Qt3DCore --exclude-module PySide6.QtMultimedia --name ReceiptMaker run_receipts.py
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/PressForgeStudio.exe
+            dist/ReceiptMaker.exe
+          generate_release_notes: true

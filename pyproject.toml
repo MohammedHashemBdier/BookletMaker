@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pressforge-studio"
+version = "3.0.0"
+description = "Professional Open-Source Print, Booklet Imposition, Cover Designer & Serial Voucher Studio (Arabic RTL & English LTR)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Mohammed Hashem Bdier" }]
+dependencies = [
+    "PySide6>=6.7.0",
+    "pymupdf>=1.24.0",
+    "pypdf>=5.0.0",
+    "reportlab>=4.0.0",
+    "pillow>=10.0.0",
+    "arabic-reshaper>=3.0.0",
+    "python-bidi>=0.6.0",
+    "segno>=1.6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0", "ruff>=0.6.0", "pyinstaller>=6.10.0"]
+
+[project.scripts]
+pressforge = "pressforge.__main__:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
