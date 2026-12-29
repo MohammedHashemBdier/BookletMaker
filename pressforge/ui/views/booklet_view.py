@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Callable, Optional
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QCheckBox,
@@ -81,6 +81,28 @@ class _BookletExportWorker(QThread):
             self.failed.emit(str(exc))
 
 
+class _PreviewWorker(QThread):
+    ready = Signal(bytes, str)
+    failed = Signal(str)
+
+    def __init__(self, src: Path, cfg: dict) -> None:
+        super().__init__()
+        self._src = src
+        self._cfg = cfg
+
+    def run(self) -> None:
+        try:
+            pdf_bytes, stats = build_booklet_bytes(self._src, self._src.stem, self._cfg)
+            info = (
+                f"{self._src.name}  •  {stats['input_pages']} صفحة → "
+                f"{stats['sheets']} ورقة طباعة ({stats['output_pages']} وجه)  •  "
+                f"الملازم: {stats['signatures']}"
+            )
+            self.ready.emit(pdf_bytes, info)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
 class BookletStudioView(QWidget):
     """Main Booklet & Imposition workspace with live visual sheet preview."""
 
@@ -99,6 +121,11 @@ class BookletStudioView(QWidget):
         self._get_blank_after_cover = get_blank_after_cover
         self._out_dir: Optional[Path] = Path(settings["out_dir"]) if settings.get("out_dir") and Path(settings["out_dir"]).is_dir() else None
         self._worker: Optional[_BookletExportWorker] = None
+        self._preview_worker: Optional[_PreviewWorker] = None
+        self._auto_preview_timer = QTimer(self)
+        self._auto_preview_timer.setSingleShot(True)
+        self._auto_preview_timer.setInterval(450)
+        self._auto_preview_timer.timeout.connect(self._run_auto_preview)
 
         root_lay = QVBoxLayout(self)
         root_lay.setContentsMargins(10, 10, 10, 8)
@@ -386,6 +413,30 @@ class BookletStudioView(QWidget):
         bottom.addLayout(act_row)
         root_lay.addLayout(bottom)
 
+        self._wire_auto_preview()
+
+    def _wire_auto_preview(self) -> None:
+        self.file_queue.files_changed.connect(self.schedule_auto_preview)
+        self.file_queue.selection_changed.connect(self.schedule_auto_preview)
+        for cb in (self.paper_combo, self.mode_combo, self.sig_combo, self.dir_combo, self.duplex_combo, self.pos_combo):
+            cb.currentIndexChanged.connect(self.schedule_auto_preview)
+        self.fmt_combo.currentTextChanged.connect(self.schedule_auto_preview)
+        for sp in (self.sp_spine, self.sp_creep, self.sp_bleed, self.sp_num_start):
+            sp.valueChanged.connect(self.schedule_auto_preview)
+        for chk in (
+            self.cb_fold, self.cb_crop, self.cb_reg, self.cb_rot,
+            self.cb_nums, self.cb_ar_digits, self.cb_skip_cov, self.cb_skip_blank,
+        ):
+            chk.stateChanged.connect(self.schedule_auto_preview)
+        self.skip_pages_edit.textChanged.connect(self.schedule_auto_preview)
+
+    def schedule_auto_preview(self) -> None:
+        if self.file_queue.selected_file() is not None:
+            self._auto_preview_timer.start()
+
+    def _run_auto_preview(self) -> None:
+        self.refresh_live_preview(silent=True)
+
     def retranslate_ui(self, lang: str) -> None:
         ar = lang == "ar"
         self.guide_lbl.setText(
@@ -490,10 +541,15 @@ class BookletStudioView(QWidget):
             "cover": cover_cfg if cover_cfg.get("enabled") else None,
         }
 
-    def refresh_live_preview(self) -> None:
+    def refresh_live_preview(self, silent: bool = False) -> None:
         src = self.file_queue.selected_file()
         if not src or not src.is_file():
-            QMessageBox.information(self, "تنبيه", "أضف ملف PDF واحداً على الأقل لعرض المعاينة الحية.")
+            if not silent:
+                QMessageBox.information(self, "تنبيه", "أضف ملف PDF واحداً على الأقل لعرض المعاينة الحية.")
+            return
+        if self._preview_worker and self._preview_worker.isRunning():
+            # Reschedule once current background preview finishes
+            self._auto_preview_timer.start()
             return
         cfg = self.collect_config()
         cfg["page_range"] = self.file_queue.file_ranges.get(src, "")
@@ -501,19 +557,18 @@ class BookletStudioView(QWidget):
             cfg["cover"] = dict(cfg["cover"])
             cfg["cover"]["title"] = self.file_queue.file_titles[src]
 
-        self.status_lbl.setText("جاري توليد المعاينة البصرية...")
-        try:
-            pdf_bytes, stats = build_booklet_bytes(src, src.stem, cfg)
-            info = (
-                f"{src.name}  •  {stats['input_pages']} صفحة → "
-                f"{stats['sheets']} ورقة طباعة ({stats['output_pages']} وجه)  •  "
-                f"الملازم: {stats['signatures']}"
-            )
-            self.preview.load_pdf(pdf_bytes, info_text=info)
-            self.status_lbl.setText("تم تحديث المعاينة الحية.")
-        except Exception as exc:
-            self.status_lbl.setText("فشلت المعاينة.")
-            QMessageBox.critical(self, "خطأ في المعاينة", str(exc))
+        self.status_lbl.setText("جاري تحديث المعاينة تلقائياً...")
+        worker = _PreviewWorker(src, cfg)
+        self._preview_worker = worker
+        worker.ready.connect(lambda data, info: (
+            self.preview.load_pdf(data, info_text=info, keep_page=True),
+            self.status_lbl.setText("تم تحديث المعاينة الحية تلقائياً."),
+        ))
+        worker.failed.connect(lambda err: (
+            self.status_lbl.setText(f"تعذّرت المعاينة: {err}"),
+            None if silent else QMessageBox.critical(self, "خطأ في المعاينة", err),
+        ))
+        worker.start()
 
     def start_export(self) -> None:
         if self._worker and self._worker.isRunning():

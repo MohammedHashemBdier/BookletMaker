@@ -90,6 +90,7 @@ class PressForgeMainWindow(QMainWindow):
             get_cover_config=self.cover_view.get_cover_config,
             get_blank_after_cover=lambda: self.cover_view.cb_blank_after.isChecked(),
         )
+        self.cover_view.config_changed.connect(self.booklet_view.schedule_auto_preview)
         self.voucher_view = VoucherStudioView(self._settings)
         self.preflight_view = PreflightView(get_active_pdf=self._get_active_pdf)
 

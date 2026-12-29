@@ -2,6 +2,23 @@
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
+
+def _asset_url(filename: str) -> str:
+    """Resolve an asset file path for Qt QSS url(...) in both source and PyInstaller --onefile."""
+    candidates = []
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.append(Path(meipass) / "assets" / filename)
+    candidates.append(Path(__file__).resolve().parents[2] / "assets" / filename)
+    candidates.append(Path(sys.executable).parent / "assets" / filename)
+    for c in candidates:
+        if c.is_file():
+            return c.as_posix()
+    return f"assets/{filename}"
+
 
 DARK_QSS = """
 * {
@@ -477,4 +494,24 @@ QToolTip {
 
 
 def get_stylesheet(theme_name: str) -> str:
-    return LIGHT_QSS if theme_name == "light" else DARK_QSS
+    if theme_name == "light":
+        plus_u = _asset_url("plus_dark.png")
+        minus_u = _asset_url("minus_dark.png")
+        base = LIGHT_QSS
+    else:
+        plus_u = _asset_url("plus_light.png")
+        minus_u = _asset_url("minus_light.png")
+        base = DARK_QSS
+    arrows_qss = f"""
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{
+    image: url("{plus_u}");
+    width: 11px;
+    height: 11px;
+}}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{
+    image: url("{minus_u}");
+    width: 11px;
+    height: 11px;
+}}
+"""
+    return base + arrows_qss

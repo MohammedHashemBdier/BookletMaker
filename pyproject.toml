@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pressforge-studio"
-version = "3.1.0"
+version = "3.2.0"
 description = "Professional Open-Source Print, Booklet Imposition, Cover Designer & Serial Voucher Studio (Arabic RTL & English LTR)"
 readme = "README.md"
 license = { text = "MIT" }

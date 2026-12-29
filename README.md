@@ -58,8 +58,9 @@ Commercial print shops routinely pay **$200–$800+** for imposition and variabl
 - **Conflict-Free Page Numbering**: Uses an isolated `/F_PF_NUM` font resource (zero glyph corruption), supports Arabic-Indic numerals (`١، ٢، ٣`), custom templates (`{n} / {total}`), and granular exclusions (skip covers, blank pages, or custom page lists).
 
 ### 2. 🎨 Smart Cover Studio
-- **6 Designer Templates**: Classic, Minimal, Modern, Academic, Corporate, and Full-Bleed Editorial.
-- **Auto PDF Palette Extractor & Screen Eyedropper**: Analyzes page 1 of your PDF to synthesize a harmonious 5-color cover theme in one click.
+- **12 Designer Templates**: Classic, Minimal, Modern, Academic, Corporate, Editorial, Heritage Geometric, Diagonal Split, Swiss Grid, Luxury Dark & Gold (VIP), Tech Blueprint, and Notebook Band.
+- **Auto PDF Palette Extractor, Screen Eyedropper & `D:\Fonts` Auto-Scanner**: Analyzes page 1 of your PDF to synthesize a harmonious 5-color cover theme in one click, and automatically discovers Arabic/brand fonts from `D:\Fonts` and Windows Fonts.
+- **Instant Live Auto-Preview**: Every setting change across Booklets, Covers, and Vouchers automatically refreshes the live visual preview in real time.
 - **Full-Wrap Cover Generator**: Outputs a single print-ready **Back + Spine (with vertical title & calculated width in mm) + Front** wrap sheet with bleed and trim marks.
 - **Double-Sided Safe**: Automatically leaves the inside of the front cover blank (`blank_after_front_cover`).
 

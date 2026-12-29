@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QCheckBox,
@@ -320,13 +320,20 @@ class VoucherStudioView(QWidget):
         bottom.addLayout(act)
         root_lay.addLayout(bottom)
 
-        # Wire live sample updates
+        # Wire live sample & auto-preview updates
+        self._auto_preview_timer = QTimer(self)
+        self._auto_preview_timer.setSingleShot(True)
+        self._auto_preview_timer.setInterval(450)
+        self._auto_preview_timer.timeout.connect(lambda: self.refresh_actual_preview(switch_tab=False, silent=True))
+
         for w in (self.sp_start, self.sp_digits):
             w.valueChanged.connect(self._update_sample)
         for ed in (self.prefix_edit, self.suffix_edit, self.color_edit):
             ed.textChanged.connect(self._update_sample)
         self.cb_ar_digits.stateChanged.connect(self._update_sample)
         self.sp_fsize.valueChanged.connect(self._update_sample)
+        self.font_combo.currentIndexChanged.connect(lambda: self._auto_preview_timer.start())
+        self.placer.fields_changed.connect(lambda: self._auto_preview_timer.start())
 
         if default_tpl:
             self._auto_detect_anchor()
@@ -434,6 +441,8 @@ class VoucherStudioView(QWidget):
         s = self._sample_str()
         self.sample_lbl.setText(f"مثال الرقم: {s}")
         self._sync_fields_list()
+        if hasattr(self, "_auto_preview_timer"):
+            self._auto_preview_timer.start()
 
     def _build_job_config(self) -> VoucherJobConfig:
         tpl = Path(self.tpl_edit.text().strip())
@@ -474,14 +483,16 @@ class VoucherStudioView(QWidget):
             csv_rows=list(self._csv_rows),
         )
 
-    def refresh_actual_preview(self) -> None:
+    def refresh_actual_preview(self, switch_tab: bool = True, silent: bool = False) -> None:
         try:
             cfg = self._build_job_config()
             pdf_bytes = render_voucher_preview_bytes(cfg)
-            self.live_preview.load_pdf(pdf_bytes, info_text=f"معاينة أول سند: {self._sample_str()}")
-            self.right_tabs.setCurrentIndex(1)
+            self.live_preview.load_pdf(pdf_bytes, info_text=f"معاينة أول سند: {self._sample_str()}", keep_page=True)
+            if switch_tab:
+                self.right_tabs.setCurrentIndex(1)
         except Exception as exc:
-            QMessageBox.critical(self, "خطأ", str(exc))
+            if not silent:
+                QMessageBox.critical(self, "خطأ", str(exc))
 
     def start_generate(self) -> None:
         if self._worker and self._worker.isRunning():
