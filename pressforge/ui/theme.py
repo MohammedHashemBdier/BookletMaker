@@ -207,7 +207,8 @@ QPushButton#AccentBtn:hover {
     background-color: #962f35;
 }
 QCheckBox {
-    spacing: 8px;
+    spacing: 6px;
+    padding: 2px 6px;
     color: #e2e8f0;
 }
 QCheckBox::indicator {
@@ -219,7 +220,7 @@ QCheckBox::indicator {
 }
 QCheckBox::indicator:checked {
     background-color: #2563eb;
-    border-color: #2563eb;
+    border-color: #3b82f6;
 }
 QListWidget, QTableWidget {
     background-color: #0f172a;
@@ -502,6 +503,7 @@ def get_stylesheet(theme_name: str) -> str:
         plus_u = _asset_url("plus_light.png")
         minus_u = _asset_url("minus_light.png")
         base = DARK_QSS
+    check_u = _asset_url("check_light.png")
     arrows_qss = f"""
 QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{
     image: url("{plus_u}");
@@ -512,6 +514,9 @@ QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{
     image: url("{minus_u}");
     width: 11px;
     height: 11px;
+}}
+QCheckBox::indicator:checked {{
+    image: url("{check_u}");
 }}
 """
     return base + arrows_qss

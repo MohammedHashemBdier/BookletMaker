@@ -128,6 +128,7 @@ class CoverStudioView(QWidget):
         self.cb_blank_after.setToolTip(tr("tip_blank_after_cover"))
         for c in (self.cb_enabled, self.cb_front, self.cb_back):
             row_chk.addWidget(c)
+        row_chk.addStretch()
         g_en_lay.addLayout(row_chk)
         g_en_lay.addWidget(self.cb_blank_after)
 

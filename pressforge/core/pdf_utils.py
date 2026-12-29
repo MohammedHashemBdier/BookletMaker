@@ -107,31 +107,70 @@ def _iter_font_files(root: Path, max_depth: int = 2):
         return
 
 
+_ICON_FONT_BLACKLIST = (
+    "fontawesome", "codicon", "materialdesign", "phosphor", "remixicon",
+    "elusive", "symbol", "wingding", "webding", "segoeicons", "marlett",
+    "holomdl", "segmdl", "fluenticons", "mdl2",
+)
+
+_CURATED_FONT_LABELS: list[tuple[str, str]] = [
+    ("monadi", "⭐ Monadi — منادي (هوية الفتح)"),
+    ("alhadari", "⭐ AlHadari — الحضاري (هوية الفتح)"),
+    ("arefruqaa-bold", "⭐ Aref Ruqaa Bold — عارف رقعة (عناوين عربية)"),
+    ("readexpro-bold", "⭐ Readex Pro Bold — ريدكس برو (عصري للعناوين)"),
+    ("ukhaidir-bold", "⭐ Ukhaidir Bold — الأخيضر (عناوين فخمة)"),
+    ("ukhaidir-black", "⭐ Ukhaidir Black — الأخيضر العريض"),
+    ("layali-bold", "⭐ Layali Bold — ليالي (عناوين فنية)"),
+    ("miro-bold", "⭐ Miro Bold — ميرو عريض"),
+    ("kahandnaskh", "⭐ KA Hand Naskh — نسخ يدوي"),
+    ("cairo-bold", "⭐ Cairo Bold — كايرو عريض"),
+    ("amiri-bold", "⭐ Amiri Bold — أميري للكتب"),
+    ("tajawal-bold", "⭐ Tajawal Bold — تجوال عريض"),
+    ("trado", "⭐ Traditional Arabic — عربي تقليدي"),
+    ("arabtype", "⭐ Arabic Typesetting — نسخ مطبعي"),
+    ("georgiab", "⭐ Georgia Bold — جورجيا (عناوين إنجليزية)"),
+    ("garabd", "⭐ Garamond Bold — غاراموند (كتب إنجليزية)"),
+    ("timesbd", "⭐ Times New Roman Bold — تايمز كلاسيكي"),
+    ("segoeuib", "⭐ Segoe UI Bold — سيغو حديث"),
+    ("tahomabd", "⭐ Tahoma Bold — تاهوما واضح"),
+    ("arialbd", "⭐ Arial Bold — أريال عريض"),
+]
+
+
 def discover_available_fonts(extra_dirs: Optional[list[Path]] = None, limit: int = 250) -> list[tuple[str, Path]]:
-    """Discover TTF/OTF fonts from D:\\Fonts and system directories, prioritizing Arabic/brand fonts."""
-    priority_keys = (
-        "monadi", "alhadari", "cairo", "amiri", "tajawal", "almarai",
-        "noto", "plex", "bahij", "droid", "din", "arial", "tahoma", "segoe",
-    )
+    """Discover valid ReportLab-compatible TTF fonts from D:\\Fonts and Windows Fonts.
+
+    Excludes icon/symbol fonts and prioritizes curated Arabic & English headline fonts at the top.
+    """
     found: dict[str, Path] = {}
     for d in get_font_search_dirs(extra_dirs=extra_dirs):
         depth = 3 if str(d).lower().startswith(r"d:\fonts") else 1
         for p in _iter_font_files(d, max_depth=depth):
-            key = p.stem.lower()
-            if key not in found:
-                found[key] = p
+            # ReportLab TTFont requires TrueType (.ttf); skip CFF .otf and icon fonts
+            if p.suffix.lower() != ".ttf":
+                continue
+            low = p.stem.lower().replace(" ", "")
+            if any(bad in low for bad in _ICON_FONT_BLACKLIST):
+                continue
+            if low not in found:
+                found[low] = p
                 if len(found) >= limit * 2:
                     break
 
-    def _rank(item: tuple[str, Path]) -> tuple[int, str]:
-        k = item[0]
-        for idx, pk in enumerate(priority_keys):
-            if pk in k:
-                return (idx, k)
-        return (len(priority_keys), k)
+    curated_items: list[tuple[str, Path]] = []
+    used_keys: set[str] = set()
+    for needle, nice_label in _CURATED_FONT_LABELS:
+        for k, p in found.items():
+            if needle in k and k not in used_keys:
+                curated_items.append((nice_label, p))
+                used_keys.add(k)
+                break
 
-    ordered = sorted(found.items(), key=_rank)[:limit]
-    return [(p.stem, p) for _k, p in ordered]
+    rest = sorted(
+        [(p.stem, p) for k, p in found.items() if k not in used_keys],
+        key=lambda item: item[0].lower(),
+    )
+    return (curated_items + rest)[:limit]
 
 
 def find_font_by_name(font_name: str, extra_dirs: Optional[list[Path]] = None) -> Optional[Path]:

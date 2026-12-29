@@ -286,6 +286,7 @@ class BookletStudioView(QWidget):
         self.cb_rot.setChecked(bool(settings.get("auto_rotate", True)))
         for c in (self.cb_fold, self.cb_crop, self.cb_reg, self.cb_rot):
             marks_row.addWidget(c)
+        marks_row.addStretch()
 
         f_marks.addRow("الهوامش والزحف:", margins_row)
         f_marks.addRow("العلامات:", marks_row)
@@ -301,6 +302,7 @@ class BookletStudioView(QWidget):
         self.cb_ar_digits.setChecked(bool(settings.get("page_number_arabic_digits", False)))
         r_num_top.addWidget(self.cb_nums)
         r_num_top.addWidget(self.cb_ar_digits)
+        r_num_top.addStretch()
 
         r_num_fmt = QHBoxLayout()
         self.sp_num_start = QSpinBox()
@@ -329,6 +331,7 @@ class BookletStudioView(QWidget):
         self.cb_skip_blank.setToolTip(tr("tip_skip_num_blanks"))
         r_skip.addWidget(self.cb_skip_cov)
         r_skip.addWidget(self.cb_skip_blank)
+        r_skip.addStretch()
 
         self.skip_pages_edit = QLineEdit(str(settings.get("skip_num_pages", "")))
         self.skip_pages_edit.setPlaceholderText("مثال: 1,2,5-7")
@@ -370,6 +373,7 @@ class BookletStudioView(QWidget):
         self.cb_auto_open.setChecked(bool(settings.get("auto_open", True)))
         for c in (self.cb_compress, self.cb_bookmarks, self.cb_auto_open):
             r_opts.addWidget(c)
+        r_opts.addStretch()
 
         f_out.addRow("مجلد الحفظ:", r_odir)
         f_out.addRow("قالب الاسم:", self.tpl_name_edit)
