@@ -113,40 +113,59 @@ _ICON_FONT_BLACKLIST = (
     "holomdl", "segmdl", "fluenticons", "mdl2",
 )
 
-_CURATED_FONT_LABELS: list[tuple[str, str]] = [
+_CURATED_ARABIC_LABELS: list[tuple[str, str]] = [
     ("monadi", "⭐ Monadi — منادي (هوية الفتح)"),
     ("alhadari", "⭐ AlHadari — الحضاري (هوية الفتح)"),
-    ("arefruqaa-bold", "⭐ Aref Ruqaa Bold — عارف رقعة (عناوين عربية)"),
-    ("readexpro-bold", "⭐ Readex Pro Bold — ريدكس برو (عصري للعناوين)"),
-    ("ukhaidir-bold", "⭐ Ukhaidir Bold — الأخيضر (عناوين فخمة)"),
-    ("ukhaidir-black", "⭐ Ukhaidir Black — الأخيضر العريض"),
-    ("layali-bold", "⭐ Layali Bold — ليالي (عناوين فنية)"),
     ("miro-bold", "⭐ Miro Bold — ميرو عريض"),
-    ("kahandnaskh", "⭐ KA Hand Naskh — نسخ يدوي"),
-    ("cairo-bold", "⭐ Cairo Bold — كايرو عريض"),
-    ("amiri-bold", "⭐ Amiri Bold — أميري للكتب"),
-    ("tajawal-bold", "⭐ Tajawal Bold — تجوال عريض"),
+    ("andlso", "⭐ Andalus — أندلس كلاسيكي"),
     ("trado", "⭐ Traditional Arabic — عربي تقليدي"),
     ("arabtype", "⭐ Arabic Typesetting — نسخ مطبعي"),
-    ("georgiab", "⭐ Georgia Bold — جورجيا (عناوين إنجليزية)"),
-    ("garabd", "⭐ Garamond Bold — غاراموند (كتب إنجليزية)"),
-    ("timesbd", "⭐ Times New Roman Bold — تايمز كلاسيكي"),
-    ("segoeuib", "⭐ Segoe UI Bold — سيغو حديث"),
-    ("tahomabd", "⭐ Tahoma Bold — تاهوما واضح"),
+    ("alsamt", "⭐ Al-Samt Diwani — ديواني فني"),
+    ("ae-ثلث", "⭐ Thuluth — خط الثلث"),
+    ("tahomabd", "⭐ Tahoma Bold — تاهوما عريض"),
     ("arialbd", "⭐ Arial Bold — أريال عريض"),
+    ("segoeuib", "⭐ Segoe UI Bold — سيغو حديث"),
+    ("calibrib", "⭐ Calibri Bold — كاليبري"),
+    ("timesbd", "⭐ Times New Roman Bold — تايمز"),
+]
+
+_CURATED_EN_LABELS: list[tuple[str, str]] = [
+    ("georgiab", "Georgia Bold [EN]"),
+    ("garabd", "Garamond Bold [EN]"),
 ]
 
 
-def discover_available_fonts(extra_dirs: Optional[list[Path]] = None, limit: int = 250) -> list[tuple[str, Path]]:
-    """Discover valid ReportLab-compatible TTF fonts from D:\\Fonts and Windows Fonts.
+def is_truetype_outline(font_path: Path) -> bool:
+    """Return True only for TrueType outlines (not PostScript CFF 'OTTO'), required by ReportLab."""
+    try:
+        with open(font_path, "rb") as fh:
+            sig = fh.read(4)
+        return sig in (b"\x00\x01\x00\x00", b"true", b"ttcf")
+    except OSError:
+        return False
 
-    Excludes icon/symbol fonts and prioritizes curated Arabic & English headline fonts at the top.
+
+def font_supports_shaped_arabic(font_path: Path) -> bool:
+    """Return True if a TrueType font contains Arabic Presentation Forms-B glyphs required by ReportLab."""
+    if not PYMUPDF_OK or not font_path.is_file() or not is_truetype_outline(font_path):
+        return False
+    sample = shape_arabic("عنوان الكتاب العربي")
+    try:
+        f = pymupdf.Font(fontfile=str(font_path))
+        return all(f.has_glyph(ord(ch)) for ch in sample if not ch.isspace())
+    except Exception:
+        return False
+
+
+def discover_available_fonts(extra_dirs: Optional[list[Path]] = None, limit: int = 200) -> list[tuple[str, Path]]:
+    """Discover ReportLab-compatible TTF fonts, verifying Arabic glyph support via PyMuPDF.
+
+    Verified Arabic+English fonts are listed first with [عربي ✓]; Latin-only fonts follow with [EN].
     """
     found: dict[str, Path] = {}
     for d in get_font_search_dirs(extra_dirs=extra_dirs):
         depth = 3 if str(d).lower().startswith(r"d:\fonts") else 1
         for p in _iter_font_files(d, max_depth=depth):
-            # ReportLab TTFont requires TrueType (.ttf); skip CFF .otf and icon fonts
             if p.suffix.lower() != ".ttf":
                 continue
             low = p.stem.lower().replace(" ", "")
@@ -154,51 +173,74 @@ def discover_available_fonts(extra_dirs: Optional[list[Path]] = None, limit: int
                 continue
             if low not in found:
                 found[low] = p
-                if len(found) >= limit * 2:
-                    break
 
-    curated_items: list[tuple[str, Path]] = []
-    used_keys: set[str] = set()
-    for needle, nice_label in _CURATED_FONT_LABELS:
-        for k, p in found.items():
-            if needle in k and k not in used_keys:
-                curated_items.append((nice_label, p))
-                used_keys.add(k)
+    ar_verified: dict[str, Path] = {}
+    en_only: dict[str, Path] = {}
+    for k, p in found.items():
+        if font_supports_shaped_arabic(p):
+            ar_verified[k] = p
+        elif any(en_k in k for en_k, _ in _CURATED_EN_LABELS):
+            en_only[k] = p
+
+    curated_ar: list[tuple[str, Path]] = []
+    used: set[str] = set()
+    for needle, nice_label in _CURATED_ARABIC_LABELS:
+        for k, p in ar_verified.items():
+            if needle in k and k not in used:
+                curated_ar.append((f"{nice_label} [عربي ✓]", p))
+                used.add(k)
                 break
 
-    rest = sorted(
-        [(p.stem, p) for k, p in found.items() if k not in used_keys],
+    other_ar = sorted(
+        [(f"{p.stem} [عربي ✓]", p) for k, p in ar_verified.items() if k not in used],
         key=lambda item: item[0].lower(),
     )
-    return (curated_items + rest)[:limit]
+
+    curated_en: list[tuple[str, Path]] = []
+    for needle, nice_label in _CURATED_EN_LABELS:
+        for k, p in en_only.items():
+            if needle in k:
+                curated_en.append((nice_label, p))
+                break
+
+    return (curated_ar + other_ar + curated_en)[:limit]
 
 
-def find_font_by_name(font_name: str, extra_dirs: Optional[list[Path]] = None) -> Optional[Path]:
+def find_font_by_name(
+    font_name: str,
+    extra_dirs: Optional[list[Path]] = None,
+    truetype_only: bool = False,
+) -> Optional[Path]:
     """Locate a TTF/OTF font file by partial name (e.g. 'Monadi', 'AlHadari', 'Cairo')."""
     if not font_name or "Helvetica" in font_name or "تلقائي" in font_name or "Auto" in font_name:
         return None
     direct = Path(font_name)
-    if direct.is_file():
+    if direct.is_file() and (not truetype_only or is_truetype_outline(direct)):
         return direct
     needle = font_name.lower().replace(" ", "")
     for d in get_font_search_dirs(extra_dirs=extra_dirs):
         depth = 3 if str(d).lower().startswith(r"d:\fonts") else 1
         for p in _iter_font_files(d, max_depth=depth):
+            if truetype_only and not is_truetype_outline(p):
+                continue
             if needle in p.stem.lower().replace(" ", ""):
                 return p
     return None
 
 
 def find_default_arabic_font(extra_dirs: Optional[list[Path]] = None) -> Optional[Path]:
-    """Find the best available TTF font supporting Arabic glyphs."""
+    """Find the best available TrueType font guaranteed to support shaped Arabic glyphs."""
     preferred = [
-        "Cairo", "Amiri", "Tajawal", "NotoNaskhArabic", "Monadi", "AlHadari",
-        "arial", "tahoma", "segoeui", "calibri", "DejaVuSans",
+        "miro-bold", "monadi", "alhadari", "tahomabd", "arialbd",
+        "segoeuib", "trado", "andlso", "arial", "tahoma", "segoeui",
     ]
     for name in preferred:
-        found = find_font_by_name(name, extra_dirs=extra_dirs)
-        if found:
+        found = find_font_by_name(name, extra_dirs=extra_dirs, truetype_only=True)
+        if found and font_supports_shaped_arabic(found):
             return found
+    for _lbl, p in discover_available_fonts(extra_dirs=extra_dirs, limit=30):
+        if font_supports_shaped_arabic(p):
+            return p
     return None
 
 

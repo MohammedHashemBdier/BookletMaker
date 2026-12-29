@@ -8,7 +8,7 @@ from typing import Optional
 
 from pressforge import MM_TO_PT
 from pressforge.core.palette import build_theme_from_color, hex_to_rgb
-from pressforge.core.pdf_utils import find_default_arabic_font, shape_arabic
+from pressforge.core.pdf_utils import find_default_arabic_font, font_supports_shaped_arabic, shape_arabic
 
 try:
     from reportlab.lib.colors import Color, HexColor
@@ -442,10 +442,12 @@ def _resolve_cover_theme(cfg: dict) -> dict[str, str]:
     return theme
 
 
-def _resolve_font(font_path: str) -> str:
+def _resolve_font(font_path: str, needs_arabic: bool = True) -> str:
     fp: Optional[Path] = None
     if font_path and Path(font_path).is_file():
-        fp = Path(font_path)
+        cand = Path(font_path)
+        if not needs_arabic or font_supports_shaped_arabic(cand):
+            fp = cand
     if fp is None:
         fp = find_default_arabic_font()
     if fp is None or not fp.exists():
@@ -453,11 +455,16 @@ def _resolve_font(font_path: str) -> str:
     return _register_font(fp)
 
 
+def _cfg_has_arabic(cfg: dict) -> bool:
+    blob = " ".join(str(cfg.get(k, "")) for k in ("title", "subtitle", "author", "back_text", "edition", "date"))
+    return any("\u0600" <= ch <= "\u06FF" for ch in blob)
+
+
 def generate_cover_pdf(cfg: dict, page_size: tuple[float, float] = RL_A4) -> bytes:
     """Generate a 2-page PDF (page 0 = front cover, page 1 = back cover)."""
     if not REPORTLAB_OK:
         raise ValueError("مكتبة reportlab غير مثبتة.")
-    font_name = _resolve_font(cfg.get("font_path", ""))
+    font_name = _resolve_font(cfg.get("font_path", ""), needs_arabic=_cfg_has_arabic(cfg))
     theme = _resolve_cover_theme(cfg)
     w, h = page_size
 
@@ -486,7 +493,7 @@ def generate_full_wrap_cover_pdf(
     """
     if not REPORTLAB_OK:
         raise ValueError("مكتبة reportlab غير مثبتة.")
-    font_name = _resolve_font(cfg.get("font_path", ""))
+    font_name = _resolve_font(cfg.get("font_path", ""), needs_arabic=_cfg_has_arabic(cfg))
     theme = _resolve_cover_theme(cfg)
 
     spine_pt = max(6.0, float(spine_mm) * MM_TO_PT)
